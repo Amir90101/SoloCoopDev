@@ -16,7 +16,7 @@ public final class TransitionRule implements Rule {
         (from instanceof Planned && to instanceof Started)
             || (from instanceof Started && to instanceof Done);
     if (!allowed) {
-      throw new IllegalStateException(
+      throw new TransitionNotAllowed(
           "move not allowed: " + from.code() + " -> " + to.code());
     }
   }

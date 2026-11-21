@@ -25,6 +25,11 @@ Owns `config/`, `client/`, `persistence/`, `db/migration/`, `pom.xml`, `docker-c
 - Role B — `handler/` (controller, records, `ApiExceptionHandler`), `application*.yaml`, `DownstreamProperties`, actuator, `OnboardingApiTest`, `ActuatorTest`, `DevProfileTest`.
 - Role A — `Onboarding`, `OnboardingNotFound` in `domain`, `OnboardingControllerTest` (201/400/404/409/correlation id), `DomainPurityTest` (no `jakarta.validation`, no `ResponseEntity`).
 
+## Lab 5
+
+- Role B — `security/` (filter chain, `TokenService`, JSON 401/403), `AuthController`, `MeController`, `start`/`complete` endpoints, yaml secret, `OnboardingApiTest`.
+- Role A — `TransitionNotAllowed` in `domain`, the auth page in `static/`, `SecurityRulesTest`, `TokenServiceTest`, README rules table.
+
 ## Contract between the roles
 
 - `Rule.check(OnboardingStatus from, OnboardingStatus to)` throws `IllegalStateException`.
@@ -41,5 +46,6 @@ Owns `config/`, `client/`, `persistence/`, `db/migration/`, `pom.xml`, `docker-c
 | 3 | B | `lab3-sql-jdbc` | `CSS-XX schema and JDBC` |
 | 3 | B | `lab3-jpa-flyway` | `CSS-XX JPA and Flyway` |
 | 4 | A + B | `lab4-rest-config` | `CSS-XX REST contract and config` |
+| 5 | A + B | `lab5-security` | `CSS-XX Spring Security and auth page` |
 
 Each PR is reviewed by the other person. Role A also owns the week 4 tests inside the Lab 3 PR (separate commits).

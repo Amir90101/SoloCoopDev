@@ -4,14 +4,18 @@ import com.css.onboarding.config.OnboardingService;
 import com.css.onboarding.domain.Onboarding;
 import com.css.onboarding.domain.OnboardingId;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.security.SecurityScheme;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.UUID;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -22,6 +26,8 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 /** HTTP adapter. Chooses the status; the service still inserts. */
 @RestController
+@SecurityScheme(name = "bearer", type = SecuritySchemeType.HTTP, scheme = "bearer", bearerFormat = "JWT")
+@SecurityRequirement(name = "bearer")
 @RequestMapping(path = "/api/v1/onboardings", produces = MediaType.APPLICATION_JSON_VALUE)
 public class OnboardingController {
 
@@ -34,6 +40,8 @@ public class OnboardingController {
   @Operation(summary = "Create one onboarding in status PLANNED")
   @ApiResponse(responseCode = "201", description = "Created; Location points to the GET")
   @ApiResponse(responseCode = "400", description = "VALIDATION",
+      content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "401", description = "UNAUTHENTICATED: valid token required",
       content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
   @ApiResponse(responseCode = "409", description = "DUPLICATE business key",
       content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
@@ -51,10 +59,41 @@ public class OnboardingController {
   @ApiResponse(responseCode = "200", description = "Found")
   @ApiResponse(responseCode = "400", description = "VALIDATION: id is not a UUID",
       content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "401", description = "UNAUTHENTICATED: valid token required",
+      content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
   @ApiResponse(responseCode = "404", description = "NOT_FOUND",
       content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
   @GetMapping("/{id}")
   public OnboardingResponse get(@PathVariable UUID id) {
     return OnboardingResponse.from(service.get(new OnboardingId(id)));
+  }
+
+  @Operation(summary = "PLANNED -> STARTED: the new hire's first day came (MANAGER or HR)")
+  @ApiResponse(responseCode = "200", description = "Status is STARTED")
+  @ApiResponse(responseCode = "401", description = "UNAUTHENTICATED: valid token required",
+      content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "404", description = "NOT_FOUND",
+      content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "409", description = "TRANSITION_NOT_ALLOWED",
+      content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+  @PostMapping("/{id}/start")
+  public OnboardingResponse start(@PathVariable UUID id, Authentication auth) {
+    return OnboardingResponse.from(service.start(new OnboardingId(id), auth.getName()));
+  }
+
+  /** The locked action. The actor is the token's subject, never a JSON field. */
+  @Operation(summary = "STARTED -> DONE: HR signs off (HR only)")
+  @ApiResponse(responseCode = "200", description = "Status is DONE")
+  @ApiResponse(responseCode = "401", description = "UNAUTHENTICATED: valid token required",
+      content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "403", description = "FORBIDDEN: not allowed for your role (MANAGER)",
+      content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "404", description = "NOT_FOUND",
+      content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+  @ApiResponse(responseCode = "409", description = "TRANSITION_NOT_ALLOWED: not started yet",
+      content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+  @PostMapping("/{id}/complete")
+  public OnboardingResponse complete(@PathVariable UUID id, Authentication auth) {
+    return OnboardingResponse.from(service.complete(new OnboardingId(id), auth.getName()));
   }
 }

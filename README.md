@@ -29,6 +29,8 @@ An onboarding has a surrogate `OnboardingId` (UUID), a human business key (`OB-7
 ## Packages
 
 ```
+  security: SecurityConfig (filter chain, JWT encoder/decoder, dev users), TokenService, JsonSecurityErrors
+
   dto          client                     handler                  config
   (unused)     LoggingCompletionNotifier  OnboardingController     Application
                DownstreamProperties       request/response/error   
@@ -63,11 +65,45 @@ DROP DATABASE IF EXISTS css WITH (FORCE);
 CREATE DATABASE css OWNER css;
 ```
 
+## Who may do what (Lab 5)
+
+Two roles. Onboarding is run by a **MANAGER** (the new hire's manager) and signed off by **HR**. The locked action is **complete** (`STARTED → DONE`): only HR may finish an onboarding.
+
+| Action | MANAGER | HR | No token |
+| --- | --- | --- | --- |
+| `POST /api/v1/auth/login` | anyone | anyone | allowed |
+| Create and read an onboarding (`POST /api/v1/onboardings`, `GET /api/v1/onboardings/{id}`) | yes | yes | 401 |
+| Start (`POST /api/v1/onboardings/{id}/start`, `PLANNED → STARTED`) | yes | yes | 401 |
+| **Complete** (`POST /api/v1/onboardings/{id}/complete`, `STARTED → DONE`) | **403** | yes | 401 |
+| `GET /api/me` | yes | yes | 401 |
+| `GET /actuator/health`, `GET /actuator/info` | anyone | anyone | allowed |
+| The auth page (`/`, `/index.html`, `/app.css`, `/app.js`, `/favicon.svg`) | anyone | anyone | allowed |
+| springdoc UI and `/v3/api-docs/**` | anyone | anyone | allowed |
+| Anything else | 403 | 403 | 401 |
+
+- 401 means "I don't know you": no token, not a JWT, wrong signature, expired, or `iss` is not `onboarding`. Body: `UNAUTHENTICATED`, `valid token required`.
+- 403 means "I know you, and the answer is no". Body: `FORBIDDEN`, `not allowed for your role`. The row does not change.
+- HR completing an onboarding that was never started is `409 TRANSITION_NOT_ALLOWED`: the policy still decides.
+- The actor in the log is `Authentication.getName()` (the token's `sub`), never a JSON field.
+
+### Login and token
+
+`POST /api/v1/auth/login {"username","password"}` → `{"accessToken","tokenType":"Bearer","expiresIn":900}`.
+
+- Token: HS256, `iss` = `onboarding`, `sub` = username, `iat`, `exp` (15 minutes), `roles` = `["HR"]` (no `ROLE_` prefix in the token; the converter adds it).
+- Unknown user and wrong password are the same `401 UNAUTHENTICATED`, `bad username or password`.
+- Dev users (`dev` profile only, BCrypt hashes in memory): `aliya` / `manager-dev` (MANAGER), `nurlan` / `hr-dev` (HR). Prod ships none.
+- Secret: `app.jwt.secret` in `application-dev.yaml` (classroom value), `CSS_JWT_SECRET` in prod. Shorter than 32 bytes fails at startup. No secret in `src/main/java`.
+
+### Auth page
+
+`http://localhost:8080/`, served from `src/main/resources/static/` by the same process. Log in, see your name and role from `GET /api/me`, create / read / start an onboarding, try **Complete** (MANAGER sees 403 and the unchanged status, HR sees DONE), log out (the next call is 401). The token lives in a JavaScript variable only: not in the URL, not in `localStorage`, not on the page.
+
 ## REST API (v1)
 
 | Call | Result |
 | --- | --- |
-| `POST /api/v1/onboardings` `{"businessKey":"OB-7","title":"New hire Alex"}` | **201**, `Location: /api/v1/onboardings/{uuid}`, body `id, businessKey, status, title` |
+| `POST /api/v1/onboardings` `{"businessKey":"OB-7","title":"New hire Alex"}` + `Authorization: Bearer …` | **201**, `Location: /api/v1/onboardings/{uuid}`, body `id, businessKey, status, title` |
 | title or business key blank, title > 120 chars, body not JSON | **400** `VALIDATION` (message names the field: `title must not be blank`) |
 | `GET /api/v1/onboardings/OB-7` (not a UUID) | **400** `VALIDATION`, `id must be a UUID` |
 | `GET /api/v1/onboardings/{uuid}` missing | **404** `NOT_FOUND` |
@@ -100,7 +136,9 @@ docker compose up -d     # Postgres only: db css, user css, password css
 mvn -q verify
 mvn spring-boot:run
 curl -i localhost:8080/actuator/health
-curl -i -H 'Content-Type: application/json' -d '{"businessKey":"OB-7","title":"New hire Alex"}' localhost:8080/api/v1/onboardings
+TOKEN=$(curl -s -H 'Content-Type: application/json' -d '{"username":"nurlan","password":"hr-dev"}' localhost:8080/api/v1/auth/login | sed 's/.*"accessToken":"\([^"]*\)".*/\1/')
+curl -i -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"businessKey":"OB-7","title":"New hire Alex"}' localhost:8080/api/v1/onboardings
+open http://localhost:8080/
 ```
 
 ## Team

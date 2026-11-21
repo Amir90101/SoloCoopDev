@@ -13,7 +13,7 @@ import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
-/** A real server on a random port: health and info are open, nothing else. */
+/** A real server on a random port: health, info, docs and the page are open without a token. */
 @SpringBootTest(classes = Application.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ActuatorTest {
 
@@ -34,11 +34,27 @@ class ActuatorTest {
     assertTrue(res.getBody().contains("Onboarding"));
   }
 
+  /** Not exposed (Lab 4), and now also denied by the chain: no token is 401, never 200. */
   @ParameterizedTest
   @ValueSource(strings = {"env", "beans", "heapdump", "shutdown"})
-  void otherEndpointsAreHidden(String endpoint) {
-    assertEquals(HttpStatus.NOT_FOUND,
+  void otherEndpointsAreClosed(String endpoint) {
+    assertEquals(HttpStatus.UNAUTHORIZED,
         http.getForEntity("/actuator/" + endpoint, String.class).getStatusCode());
+  }
+
+  @Test
+  void authPageIsOursNotSpringLogin() {
+    ResponseEntity<String> res = http.getForEntity("/", String.class);
+    assertEquals(HttpStatus.OK, res.getStatusCode());
+    assertTrue(res.getBody().contains("<h1>Onboarding</h1>"));
+    assertFalse(res.getBody().contains("Please sign in"));
+    assertEquals(HttpStatus.OK, http.getForEntity("/app.js", String.class).getStatusCode());
+    assertEquals(HttpStatus.OK, http.getForEntity("/app.css", String.class).getStatusCode());
+  }
+
+  @Test
+  void swaggerUiOpensWithoutToken() {
+    assertTrue(http.getForEntity("/swagger-ui/index.html", String.class).getStatusCode().is2xxSuccessful());
   }
 
   @Test
@@ -48,6 +64,11 @@ class ActuatorTest {
     assertTrue(spec.contains("/api/v1/onboardings/{id}"));
     assertTrue(spec.contains("\"409\""));
     assertTrue(spec.contains("\"404\""));
+    assertTrue(spec.contains("/api/v1/onboardings/{id}/complete"));
+    assertTrue(spec.contains("/api/v1/auth/login"));
+    assertTrue(spec.contains("/api/me"));
+    assertTrue(spec.contains("\"403\""));
+    assertTrue(spec.contains("\"401\""));
     assertFalse(spec.contains("OnboardingEntity"), "the JPA entity is not a schema");
   }
 }

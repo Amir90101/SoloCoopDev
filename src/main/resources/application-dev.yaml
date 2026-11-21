@@ -6,6 +6,9 @@ spring:
     password: css
 
 app:
+  jwt:
+    # Classroom value, dev only. 32+ characters or startup fails.
+    secret: dev-only-onboarding-jwt-secret-change-me-0123456789
   downstream:
     base-url: http://localhost:9090
     timeout: 2s
