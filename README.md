@@ -122,24 +122,58 @@ Compatibility: an optional new field stays on `/api/v1`. Renaming `title`, dropp
 | File | Holds |
 | --- | --- |
 | `application.yaml` | shared: `ddl-auto: validate`, Flyway, error-leak off, actuator exposure, `spring.profiles.default: dev` |
-| `application-dev.yaml` | laptop: `localhost:5432/css`, `css`/`css`, `app.downstream.base-url: http://localhost:9090`, `timeout: 2s` |
+| `application-dev.yaml` | laptop: `localhost:5433/css` (the compose database), `css`/`css`, `app.downstream.base-url: http://localhost:9090`, `timeout: 2s` |
 | `application-prod.yaml` | `CSS_DB_URL`, `CSS_DB_USER`, `CSS_DB_PASSWORD`, `CSS_DOWNSTREAM_URL` from the environment, no defaults |
 
 `app.downstream` is bound by `DownstreamProperties` (`@ConfigurationProperties`). No URL literal lives in `src/main/java`. Production runs with `SPRING_PROFILES_ACTIVE=prod`.
 
 Actuator exposes only `health` (no details) and `info`. `env`, `beans`, `heapdump`, `shutdown` are 404.
 
-## Run
+## Run — one command (Lab 6)
 
 ```
-docker compose up -d     # Postgres only: db css, user css, password css
-mvn -q verify
-mvn spring-boot:run
-curl -i localhost:8080/actuator/health
+docker compose up -d --build
+```
+
+| Service | URL | What |
+| --- | --- | --- |
+| `frontend` | http://localhost:3000 | nginx: the auth page, proxies `/api`, `/actuator`, Swagger to the app (same origin, no CORS) |
+| `app` | http://localhost:8080 | Spring Boot: API, `/swagger-ui.html`, `/actuator/health`, the same page |
+| `pgadmin` | http://localhost:5050 | visual database UI. No login; server **CSS-3008 → Onboarding (css)** is preconfigured and opens without a password |
+| `db` | `localhost:5433` | PostgreSQL 16, db/user/password `css`. Data lives in the `pgdata` volume |
+
+Start order is enforced by healthchecks: `db` healthy → `app` healthy (`/actuator/health` is UP, Flyway has run) → `frontend`. `docker compose ps` shows the state.
+
+```
+docker compose ps                 # all four (healthy)
+docker compose logs -f app        # Spring Boot log
+docker compose down               # stop, keep the data
+docker compose down -v            # stop and wipe the database volume
+APP_PORT=8081 docker compose up -d   # if 8080 is taken on your laptop (also FRONTEND_PORT, PGADMIN_PORT, DB_PORT)
+```
+
+The app image is built by the multi-stage `Dockerfile`: `./mvnw package` on a JDK image, then only the jar on a JRE image, running as a non-root user. Tests are not run inside the image build; CI runs them against PostgreSQL.
+
+### Without Docker for the app (IDE / tests)
+
+`./mvnw` is the Maven Wrapper: no Maven install needed. The `dev` profile expects the compose database on `localhost:5433`.
+
+```
+docker compose up -d db
+./mvnw verify
+./mvnw spring-boot:run
 TOKEN=$(curl -s -H 'Content-Type: application/json' -d '{"username":"nurlan","password":"hr-dev"}' localhost:8080/api/v1/auth/login | sed 's/.*"accessToken":"\([^"]*\)".*/\1/')
 curl -i -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"businessKey":"OB-7","title":"New hire Alex"}' localhost:8080/api/v1/onboardings
-open http://localhost:8080/
 ```
+
+## CI — GitHub Actions
+
+`.github/workflows/ci.yml` runs on every push and pull request:
+
+1. **test** — `./mvnw -B verify` against a PostgreSQL 16 service container (all 63 tests). Surefire reports are kept as a build artifact.
+2. **docker** — `docker compose up -d --build --wait`, then a smoke test: health is UP, the page loads through the frontend, login → token → `POST` is 201, `/api/me` without a token is 401, pgAdmin answers.
+
+The result shows on the pull request as a green check or a red cross with the failing step.
 
 ## Team
 

@@ -1,3 +1,14 @@
+# One command for the whole stack:   docker compose up -d --build
+#
+#   frontend  http://localhost:3000   nginx: the auth page + proxy to the API (same origin, no CORS)
+#   app       http://localhost:8080   Spring Boot (API, Swagger, actuator, the same page)
+#   pgadmin   http://localhost:5050   visual database UI, server "Onboarding (css)" preconfigured
+#   db        localhost:5433          PostgreSQL 16 (5433 so it never fights a local Postgres on 5432)
+#
+# Host ports can be changed without editing this file, e.g.  APP_PORT=8081 docker compose up -d
+# css/css is the classroom default from Lab 3. No real secret lives here.
+name: onboarding
+
 services:
   db:
     image: postgres:16
@@ -6,4 +17,72 @@ services:
       POSTGRES_USER: css
       POSTGRES_PASSWORD: css
     ports:
-      - "5432:5432"
+      - "${DB_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U css -d css"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      # Inside the compose network the database is "db", not localhost.
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/css
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    healthcheck:
+      # The JRE image has bash but no curl: read /actuator/health over a raw TCP socket.
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/localhost/8080 && printf \"GET /actuator/health HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q UP <&3'"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/index.html"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  pgadmin:
+    image: dpage/pgadmin4:8.14
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Desktop mode: no pgAdmin login screen on a laptop.
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+    # Write the libpq password file (must be 0600) before pgAdmin starts, so the server opens without a prompt.
+    entrypoint: ["/bin/sh", "-c", "printf 'db:5432:*:css:css\\n' > /tmp/pgpass && chmod 600 /tmp/pgpass && exec /entrypoint.sh"]
+    volumes:
+      - ./pgadmin/servers.json:/pgadmin4/servers.json:ro
+    ports:
+      - "${PGADMIN_PORT:-5050}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost/misc/ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+volumes:
+  pgdata:
