@@ -43,6 +43,9 @@ public class OnboardingEntity {
 
   public String getStatus() { return status; }
 
+  /** Managed entity: the UPDATE is sent at commit. The policy decides before this is called. */
+  public void setStatus(String status) { this.status = status; }
+
   public String getTitle() { return title; }
 
   public OffsetDateTime getCreatedAt() { return createdAt; }

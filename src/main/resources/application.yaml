@@ -35,6 +35,12 @@ management:
     env:
       enabled: true
 
+app:
+  jwt:
+    # The secret is per profile: application-dev.yaml / CSS_JWT_SECRET in prod.
+    issuer: onboarding
+    lifetime: 15m
+
 info:
   app:
     name: Onboarding

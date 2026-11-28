@@ -2,13 +2,15 @@ package com.css.onboarding.handler;
 
 import com.css.onboarding.domain.DuplicateOnboarding;
 import com.css.onboarding.domain.OnboardingNotFound;
+import com.css.onboarding.domain.TransitionNotAllowed;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Comparator;
-import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -21,8 +23,6 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 /** The only place that knows 400, 404, 409, 415 and 500. */
 @RestControllerAdvice
 public class ApiExceptionHandler {
-
-  static final String CORRELATION_HEADER = "X-Correlation-Id";
 
   private static final System.Logger LOG = System.getLogger("api");
 
@@ -61,6 +61,24 @@ public class ApiExceptionHandler {
     return error(HttpStatus.CONFLICT, "DUPLICATE", ex.getMessage(), req);
   }
 
+  /** The status table forbids the move. The row is unchanged. */
+  @ExceptionHandler(TransitionNotAllowed.class)
+  ResponseEntity<ErrorResponse> transition(TransitionNotAllowed ex, HttpServletRequest req) {
+    return error(HttpStatus.CONFLICT, "TRANSITION_NOT_ALLOWED", ex.getMessage(), req);
+  }
+
+  /** Login only: unknown user and wrong password share one message. */
+  @ExceptionHandler(AuthenticationException.class)
+  ResponseEntity<ErrorResponse> badLogin(HttpServletRequest req) {
+    return error(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "bad username or password", req);
+  }
+
+  /** @PreAuthorize on the service: the second lock, same role as the URL rule. */
+  @ExceptionHandler(AccessDeniedException.class)
+  ResponseEntity<ErrorResponse> denied(HttpServletRequest req) {
+    return error(HttpStatus.FORBIDDEN, "FORBIDDEN", "not allowed for your role", req);
+  }
+
   @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
   ResponseEntity<ErrorResponse> unsupported(HttpServletRequest req) {
     return error(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED", "content type must be application/json", req);
@@ -74,25 +92,19 @@ public class ApiExceptionHandler {
   /** A bug we did not map. The text goes to the log, never to the body. */
   @ExceptionHandler(Exception.class)
   ResponseEntity<ErrorResponse> unexpected(Exception ex, HttpServletRequest req) {
-    String correlationId = correlationId(req);
+    String correlationId = CorrelationId.of(req);
     LOG.log(System.Logger.Level.ERROR, "unexpected error, correlationId=" + correlationId, ex);
     return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-        .header(CORRELATION_HEADER, correlationId)
+        .header(CorrelationId.HEADER, correlationId)
         .body(new ErrorResponse("INTERNAL", "unexpected error", correlationId));
   }
 
   private static ResponseEntity<ErrorResponse> error(
       HttpStatus status, String code, String message, HttpServletRequest req) {
-    String correlationId = correlationId(req);
+    String correlationId = CorrelationId.of(req);
     return ResponseEntity.status(status)
-        .header(CORRELATION_HEADER, correlationId)
+        .header(CorrelationId.HEADER, correlationId)
         .body(new ErrorResponse(code, message, correlationId));
-  }
-
-  /** Repeat the caller's id; mint one if it is missing or blank. */
-  private static String correlationId(HttpServletRequest req) {
-    String sent = req.getHeader(CORRELATION_HEADER);
-    return sent == null || sent.isBlank() ? UUID.randomUUID().toString() : sent.trim();
   }
 
   /** businessKey -> "business key", so the message reads like the README. */

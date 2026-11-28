@@ -12,7 +12,7 @@ public final class NotStartedCannotFinish implements Rule {
     Objects.requireNonNull(from, "from");
     Objects.requireNonNull(to, "to");
     if (to instanceof Done && !(from instanceof Started)) {
-      throw new IllegalStateException(
+      throw new TransitionNotAllowed(
           "cannot finish an onboarding that was not started (from " + from.code() + ")");
     }
   }

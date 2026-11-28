@@ -14,11 +14,14 @@ import com.css.onboarding.persistence.OnboardingEntity;
 import com.css.onboarding.persistence.OnboardingJpa;
 import com.css.onboarding.persistence.OnboardingMapper;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class OnboardingService {
+
+  private static final System.Logger LOG = System.getLogger("onboarding");
 
   private final Rule rules;
   private final OnboardingJpa onboardings;
@@ -58,6 +61,30 @@ public class OnboardingService {
     return onboardings.findById(id.value())
         .map(OnboardingMapper::toDomain)
         .orElseThrow(() -> new OnboardingNotFound(id));
+  }
+
+  /** Planned -> Started. Any signed-in role: the new hire's first day came. */
+  @Transactional
+  public Onboarding start(OnboardingId id, String actor) {
+    return change(id, new OnboardingStatus.Started(), actor);
+  }
+
+  /** Started -> Done. The locked action: HR only, same role as the URL rule. */
+  @PreAuthorize("hasRole('HR')")
+  @Transactional
+  public Onboarding complete(OnboardingId id, String actor) {
+    return change(id, new OnboardingStatus.Done(), actor);
+  }
+
+  /** The policy decides; a forbidden move throws before the row is touched. */
+  private Onboarding change(OnboardingId id, OnboardingStatus to, String actor) {
+    OnboardingEntity row = onboardings.findById(id.value()).orElseThrow(() -> new OnboardingNotFound(id));
+    OnboardingStatus from = OnboardingMapper.toStatus(row.getStatus());
+    move(row.getBusinessKey(), from, to);
+    row.setStatus(OnboardingMapper.toColumn(to));
+    LOG.log(System.Logger.Level.INFO, "onboarding {0} {1} -> {2} by {3}",
+        row.getBusinessKey(), from.code(), to.code(), actor);
+    return toDomain(row);
   }
 
   /** One transaction, two inserts. The second one fails and takes the first with it. */
