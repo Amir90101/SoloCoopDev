@@ -1,0 +1,73 @@
+# GitHub Actions: on every push and pull request GitHub runs the checks on its own machine.
+#   1. test   — mvn verify against a real PostgreSQL (all unit, slice and integration tests)
+#   2. docker — builds the images and boots the whole stack with one command, then smoke-tests it
+# A red job blocks the pull request; the log shows which test or step failed.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    name: mvn verify (PostgreSQL 16)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: css
+          POSTGRES_USER: css
+          POSTGRES_PASSWORD: css
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U css -d css"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Run all tests
+        run: ./mvnw -B verify
+        env:
+          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/css
+      - name: Keep test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: target/surefire-reports/
+
+  docker:
+    name: docker compose up (smoke test)
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start the stack
+        run: docker compose up -d --build --wait --wait-timeout 180
+      - name: Smoke test
+        run: |
+          curl -fsS http://localhost:8080/actuator/health | grep -q '"status":"UP"'
+          curl -fsS http://localhost:3000/ | grep -q '<h1>Onboarding</h1>'
+          curl -fsS http://localhost:3000/actuator/health | grep -q UP
+          TOKEN=$(curl -fsS -H 'Content-Type: application/json' \
+            -d '{"username":"nurlan","password":"hr-dev"}' \
+            http://localhost:3000/api/v1/auth/login | sed 's/.*"accessToken":"\([^"]*\)".*/\1/')
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" \
+            -H 'Content-Type: application/json' -d '{"businessKey":"OB-CI","title":"CI smoke"}' \
+            http://localhost:3000/api/v1/onboardings)" = 201
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/api/me)" = 401
+          curl -fsS -o /dev/null http://localhost:5050/
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs
+      - name: Stop
+        if: always()
+        run: docker compose down -v

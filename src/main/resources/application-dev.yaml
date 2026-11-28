@@ -1,7 +1,8 @@
 # Laptop profile. css/css is the classroom default from Lab 3, not a real secret.
+# Port 5433: the database from `docker compose up` (a local Postgres often already owns 5432).
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/css
+    url: jdbc:postgresql://localhost:5433/css
     username: css
     password: css
 

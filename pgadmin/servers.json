@@ -1,0 +1,14 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Onboarding (css)",
+      "Group": "CSS-3008",
+      "Host": "db",
+      "Port": 5432,
+      "MaintenanceDB": "css",
+      "Username": "css",
+      "SSLMode": "prefer",
+      "PassFile": "/tmp/pgpass"
+    }
+  }
+}

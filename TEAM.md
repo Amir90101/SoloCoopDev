@@ -47,5 +47,6 @@ Owns `config/`, `client/`, `persistence/`, `db/migration/`, `pom.xml`, `docker-c
 | 3 | B | `lab3-jpa-flyway` | `CSS-XX JPA and Flyway` |
 | 4 | A + B | `lab4-rest-config` | `CSS-XX REST contract and config` |
 | 5 | A + B | `lab5-security` | `CSS-XX Spring Security and auth page` |
+| 6 | A + B | `lab6-docker-ci` | `CSS-XX Docker Compose, pgAdmin, frontend, CI` |
 
 Each PR is reviewed by the other person. Role A also owns the week 4 tests inside the Lab 3 PR (separate commits).
