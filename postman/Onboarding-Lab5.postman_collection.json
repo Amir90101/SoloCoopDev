@@ -1,0 +1,283 @@
+{
+  "info": {
+    "name": "Onboarding · Lab 5 (JWT)",
+    "description": "Run top to bottom (Runner or one by one). Logins save tokens into collection variables; Create saves the onboarding id. Every request checks its expected status.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "managerToken", "value": "" },
+    { "key": "hrToken", "value": "" },
+    { "key": "onboardingId", "value": "" },
+    { "key": "businessKey", "value": "" }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": { "type": "text/javascript", "exec": [
+        "pm.request.headers.upsert({ key: 'X-Correlation-Id', value: 'pm-' + Math.random().toString(16).slice(2, 10) });"
+      ] }
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Health — no token → 200",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('200 UP', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('UP'); });"
+      ] } }],
+      "request": { "method": "GET", "url": "{{baseUrl}}/actuator/health" }
+    },
+    {
+      "name": "02 Login wrong password → 401",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('401 one message', () => {",
+        "  pm.response.to.have.status(401);",
+        "  const b = pm.response.json();",
+        "  pm.expect(b.code).to.eql('UNAUTHENTICATED');",
+        "  pm.expect(b.message).to.eql('bad username or password');",
+        "  pm.expect(b).to.not.have.property('accessToken');",
+        "});"
+      ] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"username\":\"aliya\",\"password\":\"wrong\"}" },
+        "url": "{{baseUrl}}/api/v1/auth/login"
+      }
+    },
+    {
+      "name": "03 Login unknown user → same 401",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('401 same message', () => { pm.response.to.have.status(401); pm.expect(pm.response.json().message).to.eql('bad username or password'); });"
+      ] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"username\":\"nobody\",\"password\":\"hr-dev\"}" },
+        "url": "{{baseUrl}}/api/v1/auth/login"
+      }
+    },
+    {
+      "name": "04 Login MANAGER (aliya) → 200, saves managerToken",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('200 Bearer 900', () => {",
+        "  pm.response.to.have.status(200);",
+        "  const b = pm.response.json();",
+        "  pm.expect(b.tokenType).to.eql('Bearer');",
+        "  pm.expect(b.expiresIn).to.eql(900);",
+        "  pm.collectionVariables.set('managerToken', b.accessToken);",
+        "});"
+      ] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"username\":\"aliya\",\"password\":\"manager-dev\"}" },
+        "url": "{{baseUrl}}/api/v1/auth/login"
+      }
+    },
+    {
+      "name": "05 Login HR (nurlan) → 200, saves hrToken",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('200', () => { pm.response.to.have.status(200); pm.collectionVariables.set('hrToken', pm.response.json().accessToken); });"
+      ] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"username\":\"nurlan\",\"password\":\"hr-dev\"}" },
+        "url": "{{baseUrl}}/api/v1/auth/login"
+      }
+    },
+    {
+      "name": "06 Me (MANAGER) → aliya, ROLE_MANAGER",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('who am I', () => {",
+        "  pm.response.to.have.status(200);",
+        "  pm.expect(pm.response.json().username).to.eql('aliya');",
+        "  pm.expect(pm.response.json().authorities).to.eql(['ROLE_MANAGER']);",
+        "});"
+      ] } }],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{managerToken}}" }],
+        "url": "{{baseUrl}}/api/me"
+      }
+    },
+    {
+      "name": "07 Create without token → 401",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('401 valid token required', () => { pm.response.to.have.status(401); pm.expect(pm.response.json().message).to.eql('valid token required'); });"
+      ] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"businessKey\":\"OB-1\",\"title\":\"Nobody\"}" },
+        "url": "{{baseUrl}}/api/v1/onboardings"
+      }
+    },
+    {
+      "name": "08 Create (MANAGER) → 201, saves onboardingId",
+      "event": [
+        { "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+          "pm.collectionVariables.set('businessKey', 'OB-' + Math.floor(1000 + Math.random() * 9000));"
+        ] } },
+        { "listen": "test", "script": { "type": "text/javascript", "exec": [
+          "pm.test('201 PLANNED + Location', () => {",
+          "  pm.response.to.have.status(201);",
+          "  pm.expect(pm.response.headers.get('Location')).to.include(pm.response.json().id);",
+          "  pm.expect(pm.response.json().status).to.eql('PLANNED');",
+          "  pm.collectionVariables.set('onboardingId', pm.response.json().id);",
+          "});"
+        ] } }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{managerToken}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"businessKey\":\"{{businessKey}}\",\"title\":\"New hire Alex\"}" },
+        "url": "{{baseUrl}}/api/v1/onboardings"
+      }
+    },
+    {
+      "name": "09 Create same key again → 409 DUPLICATE",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('409', () => { pm.response.to.have.status(409); pm.expect(pm.response.json().code).to.eql('DUPLICATE'); });"
+      ] } }],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{managerToken}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"businessKey\":\"{{businessKey}}\",\"title\":\"Again\"}" },
+        "url": "{{baseUrl}}/api/v1/onboardings"
+      }
+    },
+    {
+      "name": "10 Create blank title → 400 VALIDATION",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('400 names the field', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().message).to.eql('title must not be blank'); });"
+      ] } }],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{managerToken}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"businessKey\":\"OB-2\",\"title\":\"\"}" },
+        "url": "{{baseUrl}}/api/v1/onboardings"
+      }
+    },
+    {
+      "name": "11 Read by id (MANAGER) → 200",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('200', () => pm.response.to.have.status(200));"
+      ] } }],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{managerToken}}" }],
+        "url": "{{baseUrl}}/api/v1/onboardings/{{onboardingId}}"
+      }
+    },
+    {
+      "name": "12 Read by business key → 400 id must be a UUID",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('400', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().message).to.eql('id must be a UUID'); });"
+      ] } }],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{managerToken}}" }],
+        "url": "{{baseUrl}}/api/v1/onboardings/OB-7"
+      }
+    },
+    {
+      "name": "13 Read missing UUID → 404 NOT_FOUND",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('404', () => { pm.response.to.have.status(404); pm.expect(pm.response.json().code).to.eql('NOT_FOUND'); });"
+      ] } }],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{managerToken}}" }],
+        "url": "{{baseUrl}}/api/v1/onboardings/00000000-0000-4000-8000-000000000000"
+      }
+    },
+    {
+      "name": "14 Complete PLANNED (HR) → 409 TRANSITION_NOT_ALLOWED",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('409 policy says no', () => { pm.response.to.have.status(409); pm.expect(pm.response.json().code).to.eql('TRANSITION_NOT_ALLOWED'); });"
+      ] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{hrToken}}" }],
+        "url": "{{baseUrl}}/api/v1/onboardings/{{onboardingId}}/complete"
+      }
+    },
+    {
+      "name": "15 Start (MANAGER) → 200 STARTED",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('STARTED', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('STARTED'); });"
+      ] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{managerToken}}" }],
+        "url": "{{baseUrl}}/api/v1/onboardings/{{onboardingId}}/start"
+      }
+    },
+    {
+      "name": "16 Complete (MANAGER) → 403 FORBIDDEN",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('403', () => {",
+        "  pm.response.to.have.status(403);",
+        "  pm.expect(pm.response.json().code).to.eql('FORBIDDEN');",
+        "  pm.expect(pm.response.json().message).to.eql('not allowed for your role');",
+        "});"
+      ] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{managerToken}}" }],
+        "url": "{{baseUrl}}/api/v1/onboardings/{{onboardingId}}/complete"
+      }
+    },
+    {
+      "name": "17 Read after 403 → still STARTED",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('row unchanged', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('STARTED'); });"
+      ] } }],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{managerToken}}" }],
+        "url": "{{baseUrl}}/api/v1/onboardings/{{onboardingId}}"
+      }
+    },
+    {
+      "name": "18 Complete (HR) → 200 DONE",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('DONE', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('DONE'); });"
+      ] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{hrToken}}" }],
+        "url": "{{baseUrl}}/api/v1/onboardings/{{onboardingId}}/complete"
+      }
+    },
+    {
+      "name": "19 Fake token \"Bearer hello\" → 401",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('401', () => pm.response.to.have.status(401));"
+      ] } }],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer hello" }],
+        "url": "{{baseUrl}}/api/me"
+      }
+    },
+    {
+      "name": "20 Actuator env without token → 401 (closed)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('not open', () => pm.response.to.have.status(401));"
+      ] } }],
+      "request": { "method": "GET", "url": "{{baseUrl}}/actuator/env" }
+    }
+  ]
+}
