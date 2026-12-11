@@ -243,9 +243,12 @@ curl -i -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d
 
 | | URL |
 | --- | --- |
-| API and page (same process) | `https://onboarding-api.onrender.com` *(fill in after the first deploy)* |
-| Health | `https://onboarding-api.onrender.com/actuator/health` |
-| Database created | *(date from the Render dashboard)* |
+| API and page (same process) | https://onboarding-api-8oyj.onrender.com |
+| Health | https://onboarding-api-8oyj.onrender.com/actuator/health |
+| API docs | https://onboarding-api-8oyj.onrender.com/swagger-ui.html |
+| Database created | 2026-12-11 (Render free PostgreSQL, Frankfurt; free databases expire after 30 days) |
+
+Checked on 2026-12-11: health `UP`; `/actuator/env` and `/heapdump` 404; `/api/me` without token 401; wrong password 401; MANAGER create/start 200, complete 403; HR complete 200 `DONE`; the Render log shows the change and the downstream WARN with the same `correlationId`. The free instance sleeps after 15 minutes idle: the first request after that takes about a minute.
 
 Production failure we already hit: without `CSS_JWT_SECRET` the app does not boot (`Could not resolve placeholder 'CSS_JWT_SECRET'`) — the fix is the dashboard value, never a default in git. Inside the image `localhost` is the container itself, not the laptop and not the database.
 
