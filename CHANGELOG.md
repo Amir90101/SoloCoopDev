@@ -9,8 +9,13 @@ All notable changes to Onboarding. Jira keys are from project `ONB`.
 - `dto` package: request/response records, `ApiError`, `OnboardingCompletedEvent` (ONB-27).
 - `CorrelationFilter` at `HIGHEST_PRECEDENCE`: one id per request, echoed, kept in the MDC, printed as `correlationId=` on every log line, sent on the outbound POST (ONB-28).
 - `HttpCompletionNotifier`: `RestClient` with connect/read timeout from `DownstreamProperties`; side effect after commit; `DownstreamUnavailable` / `DownstreamRejected` in the domain (ONB-29).
-- Frontend board: onboarding cards with status steps, activity log, token countdown, dev users that fill the form (ONB-30).
+- People on the record: Flyway `V2__onboarding_people.sql` and optional `newHire, position, department, startDate, mentor, itContact` on create and read; same `/api/v1`, old clients unaffected (ONB-30).
+- Web app redesign: sign-in screen, sidebar, dashboard, onboardings table with filters, detail panel with status steps, team and stage checklist, create form, People & roles, activity log (ONB-30).
 - CD job (push to `main` only, after green `verify`), `render.yaml`, `server.port: ${PORT:8080}` (ONB-31).
+
+### Fixed
+- Error responses sent `X-Correlation-Id` twice (filter + advice); now only the filter sets it.
+- Validation messages followed the browser language (Russian in a Russian browser); fixed to English.
 
 ### Changed
 - Not-exposed actuator endpoints (`env`, `beans`, `heapdump`, `shutdown`, `metrics`) answer 404 instead of 401.

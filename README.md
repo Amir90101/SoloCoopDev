@@ -4,9 +4,23 @@
 
 We build an internal onboarding tool. People track **onboardings** (one per new hire).
 
+## Who takes part
+
+Only two roles sign in. The others are people **on the record**, so everyone knows who to ask.
+
+| Person | Signs in? | What they do |
+| --- | --- | --- |
+| **Manager** | yes, role `MANAGER` | creates the onboarding, names the mentor and the IT contact, starts it on the first day |
+| **HR** | yes, role `HR` | checks documents and access, gives the final sign-off — the only role that completes |
+| **New hire** | no | the person the record is about: name, position, department, first day |
+| **Mentor** | no | meets the new hire on day one and owns the first weeks |
+| **IT** | no | prepares laptop and accounts; the server calls the IT access service when HR completes (see Downstream) |
+
+The web page shows a checklist for each stage (before day one → first weeks → sign-off). It is derived from the status and the people on the record; it is not a separate table and has no endpoint.
+
 ## Core item
 
-An onboarding has a surrogate `OnboardingId` (UUID), a human business key (`OB-7`), a title and an `OnboardingStatus`.
+An onboarding has a surrogate `OnboardingId` (UUID), a human business key (`OB-7`), a title, an `OnboardingStatus` and `OnboardingPeople` (new hire, position, department, start date, mentor, IT contact — all optional, set once at create).
 
 - `OnboardingId` — UUID, `parse` rejects null and blank.
 - `OnboardingStatus` — sealed: `Planned`, `Started`, `Done`.
@@ -61,7 +75,7 @@ Packages inside `onboarding-app` (arrows point inward, to `domain`):
 Flyway owns the schema: `onboarding-app/src/main/resources/db/migration/V1__create_onboarding.sql` runs on startup, then Hibernate checks the entity against it (`ddl-auto: validate`). Hibernate never creates or alters tables.
 
 - `onboarding.status` CHECK lists `PLANNED`, `STARTED`, `DONE` — the same tokens as `OnboardingStatus` and the status table above.
-- A schema change is a new file (`V2__...sql`). A migration that already ran is never edited.
+- A schema change is a new file. `V2__onboarding_people.sql` adds the optional people columns (`new_hire_name`, `position`, `department`, `start_date`, `mentor`, `it_contact`); V1 was not touched, old rows keep NULLs.
 - Tests `DELETE FROM onboarding`; they never drop the table.
 
 Reset a local database that was created by hand (connect to `postgres`, not `css`):
@@ -102,16 +116,26 @@ Two roles. Onboarding is run by a **MANAGER** (the new hire's manager) and signe
 - Dev users (`dev` profile only, BCrypt hashes in memory): `aliya` / `manager-dev` (MANAGER), `nurlan` / `hr-dev` (HR). Prod ships none.
 - Secret: `app.jwt.secret` in `application-dev.yaml` (classroom value), `CSS_JWT_SECRET` in prod. Shorter than 32 bytes fails at startup. No secret in `src/main/java`.
 
-### Auth page
+### Web app
 
-`http://localhost:8080/`, served from `onboarding-app/src/main/resources/static/` by the same process. Log in, see your name and role from `GET /api/me`, create / read / start an onboarding, try **Complete** (MANAGER sees 403 and the unchanged status, HR sees DONE), log out (the next call is 401). The token lives in a JavaScript variable only: not in the URL, not in `localStorage`, not on the page.
+`http://localhost:8080/`, plain JS served from `onboarding-app/src/main/resources/static/` by the same process (no CORS, one deploy).
+
+- **Sign-in screen** — the role comes from `GET /api/me`; demo accounts fill the form in the dev profile.
+- **Dashboard** — counts by status, who starts soon, your next steps (HR sees what waits for sign-off).
+- **Onboardings** — table with filters; a row opens the detail panel: status steps, team, checklist, Start / Complete. A MANAGER pressing Complete gets the server's 403 and the page reads the row again to show it did not change.
+- **New onboarding** — new hire, team, record; the title fills itself from name and position; server errors mark the field.
+- **People & roles**, **Activity** (every request with its correlation id).
+
+The token lives in a JavaScript variable only: not in the URL, not in `localStorage`, not on the page; 401 sends you back to sign-in. The API has no list endpoint on purpose, so the device keeps only the **ids** it created or opened (`localStorage["onb.ids"]`) and reads each one again after sign-in; a 404 drops it.
 
 ## REST API (v1)
 
 | Call | Result |
 | --- | --- |
-| `POST /api/v1/onboardings` `{"businessKey":"OB-7","title":"New hire Alex"}` + `Authorization: Bearer …` | **201**, `Location: /api/v1/onboardings/{uuid}`, body `id, businessKey, status, title` |
-| title or business key blank, title > 120 chars, body not JSON | **400** `VALIDATION` (message names the field: `title must not be blank`) |
+| `POST /api/v1/onboardings` `{"businessKey":"OB-7","title":"New hire Alex"}` + `Authorization: Bearer …` | **201**, `Location: /api/v1/onboardings/{uuid}`, body `id, businessKey, status, title` + people fields (null when not sent) |
+| same, plus optional `newHire, position, department, startDate (yyyy-MM-dd), mentor, itContact` | **201**, the people come back as sent; blank strings become null |
+| title or business key blank, any text > 120 chars, body not JSON | **400** `VALIDATION` (message names the field: `title must not be blank`) |
+| `startDate` not `yyyy-MM-dd` | **400** `VALIDATION`, `start date must be a date (yyyy-MM-dd)` |
 | `GET /api/v1/onboardings/OB-7` (not a UUID) | **400** `VALIDATION`, `id must be a UUID` |
 | `GET /api/v1/onboardings/{uuid}` missing | **404** `NOT_FOUND` |
 | same business key again | **409** `DUPLICATE`; the first row stays (count is 1) |
@@ -122,7 +146,9 @@ Every error body is exactly `{"code", "message", "correlationId"}` (`ApiError`).
 
 Contract: `/swagger-ui.html`, spec at `/v3/api-docs`.
 
-Compatibility: an optional new field stays on `/api/v1`. Renaming `title`, dropping `Location`, or changing a status token means `/api/v2`.
+Messages are always English (`spring.web.locale: en`, fixed resolver), whatever `Accept-Language` the browser sends.
+
+Compatibility: an optional new field stays on `/api/v1` — the V2 people fields are exactly that; an old client sending only key and title still gets 201. Renaming `title`, dropping `Location`, or changing a status token means `/api/v2`.
 
 ## Config and profiles
 

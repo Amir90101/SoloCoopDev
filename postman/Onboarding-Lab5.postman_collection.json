@@ -135,7 +135,7 @@
           { "key": "Content-Type", "value": "application/json" },
           { "key": "Authorization", "value": "Bearer {{managerToken}}" }
         ],
-        "body": { "mode": "raw", "raw": "{\"businessKey\":\"{{businessKey}}\",\"title\":\"New hire Alex\"}" },
+        "body": { "mode": "raw", "raw": "{\"businessKey\":\"{{businessKey}}\",\"title\":\"Backend developer onboarding — Alex Kim\",\"newHire\":\"Alex Kim\",\"position\":\"Backend developer\",\"department\":\"Engineering\",\"startDate\":\"2026-12-14\",\"mentor\":\"Dana Lee\",\"itContact\":\"Timur · IT desk\"}" },
         "url": "{{baseUrl}}/api/v1/onboardings"
       }
     },

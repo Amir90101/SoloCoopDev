@@ -2,6 +2,7 @@ package com.css.onboarding.persistence;
 
 import com.css.onboarding.domain.Onboarding;
 import com.css.onboarding.domain.OnboardingId;
+import com.css.onboarding.domain.OnboardingPeople;
 import com.css.onboarding.domain.OnboardingStatus;
 import java.util.UUID;
 
@@ -12,12 +13,22 @@ public final class OnboardingMapper {
   }
 
   public static OnboardingEntity toEntity(UUID id, String businessKey, OnboardingStatus status, String title) {
-    return new OnboardingEntity(id, businessKey, toColumn(status), title);
+    return toEntity(id, businessKey, status, title, OnboardingPeople.none());
+  }
+
+  public static OnboardingEntity toEntity(
+      UUID id, String businessKey, OnboardingStatus status, String title, OnboardingPeople people) {
+    OnboardingEntity row = new OnboardingEntity(id, businessKey, toColumn(status), title);
+    row.setPeople(people.newHire(), people.position(), people.department(), people.startDate(),
+        people.mentor(), people.itContact());
+    return row;
   }
 
   public static Onboarding toDomain(OnboardingEntity row) {
+    OnboardingPeople people = new OnboardingPeople(row.getNewHireName(), row.getPosition(),
+        row.getDepartment(), row.getStartDate(), row.getMentor(), row.getItContact());
     return new Onboarding(
-        new OnboardingId(row.getId()), row.getBusinessKey(), toStatus(row.getStatus()), row.getTitle());
+        new OnboardingId(row.getId()), row.getBusinessKey(), toStatus(row.getStatus()), row.getTitle(), people);
   }
 
   public static String toColumn(OnboardingStatus status) {

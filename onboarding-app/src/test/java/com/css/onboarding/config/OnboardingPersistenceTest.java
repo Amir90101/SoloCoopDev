@@ -4,7 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.css.onboarding.domain.DuplicateOnboarding;
+import com.css.onboarding.domain.Onboarding;
 import com.css.onboarding.domain.OnboardingId;
+import com.css.onboarding.domain.OnboardingPeople;
 import com.css.onboarding.domain.OnboardingStatus;
 import com.css.onboarding.persistence.OnboardingJpa;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,7 +16,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-// Flyway runs V1 when the context starts, then Hibernate validates.
+// Flyway runs V1 and V2 when the context starts, then Hibernate validates.
 // No @Transactional here: the count must come from committed data.
 @SpringBootTest(classes = Application.class)
 class OnboardingPersistenceTest {
@@ -54,5 +56,23 @@ class OnboardingPersistenceTest {
     assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
         "INSERT INTO onboarding (id, business_key, status, title) VALUES (?, ?, ?, ?)",
         OnboardingId.newId().value(), "OB-9", "PAID", "Bad row"));
+  }
+
+  /** V2 columns: written once at register and read back as they were. */
+  @Test
+  void peopleRoundTripThroughV2Columns() {
+    OnboardingPeople people = new OnboardingPeople("Alex Kim", "Backend developer", "Engineering",
+        java.time.LocalDate.parse("2026-12-14"), "Dana Lee", "Timur");
+    OnboardingId id = OnboardingId.newId();
+    service.register(id, "OB-9", "Backend developer onboarding", people);
+    Onboarding read = service.get(id);
+    assertEquals(people, read.people());
+  }
+
+  @Test
+  void oldShapeLeavesPeopleEmpty() {
+    OnboardingId id = OnboardingId.newId();
+    service.register(id, "OB-10", "Old client");
+    assertEquals(OnboardingPeople.none(), service.get(id).people());
   }
 }

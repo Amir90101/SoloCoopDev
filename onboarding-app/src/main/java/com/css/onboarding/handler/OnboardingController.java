@@ -50,7 +50,7 @@ public class OnboardingController {
       content = @Content(schema = @Schema(implementation = ApiError.class)))
   @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<OnboardingResponse> create(@Valid @RequestBody CreateOnboardingRequest body) {
-    Onboarding created = service.register(OnboardingId.newId(), body.businessKey(), body.title());
+    Onboarding created = service.register(OnboardingId.newId(), body.businessKey(), body.title(), body.people());
     URI location = ServletUriComponentsBuilder.fromCurrentRequest()
         .path("/{id}")
         .buildAndExpand(created.id().value())

@@ -41,8 +41,15 @@ public class ApiExceptionHandler {
     return error(HttpStatus.BAD_REQUEST, "VALIDATION", ex.getName() + " must be a UUID", req);
   }
 
+  /** Broken JSON, or a field of the wrong type (startDate that is not yyyy-MM-dd). */
   @ExceptionHandler(HttpMessageNotReadableException.class)
-  ResponseEntity<ApiError> notJson(HttpServletRequest req) {
+  ResponseEntity<ApiError> notJson(HttpMessageNotReadableException ex, HttpServletRequest req) {
+    if (ex.getCause() instanceof com.fasterxml.jackson.databind.exc.InvalidFormatException bad
+        && !bad.getPath().isEmpty()) {
+      String field = words(bad.getPath().get(bad.getPath().size() - 1).getFieldName());
+      String expected = bad.getTargetType() == java.time.LocalDate.class ? "a date (yyyy-MM-dd)" : "valid";
+      return error(HttpStatus.BAD_REQUEST, "VALIDATION", field + " must be " + expected, req);
+    }
     return error(HttpStatus.BAD_REQUEST, "VALIDATION", "body must be JSON", req);
   }
 
@@ -96,15 +103,14 @@ public class ApiExceptionHandler {
     String correlationId = CorrelationId.of(req);
     LOG.log(System.Logger.Level.ERROR, "unexpected error, correlationId=" + correlationId, ex);
     return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-        .header(CorrelationId.HEADER, correlationId)
         .body(new ApiError("INTERNAL", "unexpected error", correlationId));
   }
 
+  /** The X-Correlation-Id header is already set by CorrelationFilter; adding it here would send it twice. */
   private static ResponseEntity<ApiError> error(
       HttpStatus status, String code, String message, HttpServletRequest req) {
     String correlationId = CorrelationId.of(req);
     return ResponseEntity.status(status)
-        .header(CorrelationId.HEADER, correlationId)
         .body(new ApiError(code, message, correlationId));
   }
 

@@ -8,157 +8,282 @@
   <link rel="stylesheet" href="/app.css">
 </head>
 <body>
-  <header class="topbar">
+
+<!-- ============ Sign-in screen ============ -->
+<div id="login-screen" class="login-screen">
+  <section class="login-hero">
+    <div class="brand light">
+      <img src="/favicon.svg" alt="" width="36" height="36">
+      <h1>Onboarding</h1>
+    </div>
+    <h2 class="hero-title">Every new hire ready on day one.</h2>
+    <p class="hero-text">One record per new hire, from the offer to the sign-off. The whole team sees the same
+      status: the manager plans, IT prepares access, the mentor takes over the first weeks, HR signs off.</p>
+    <ol class="hero-flow">
+      <li><span class="dot PLANNED"></span><div><strong>Planned</strong><span>Manager creates the plan, names a mentor and an IT contact</span></div></li>
+      <li><span class="dot STARTED"></span><div><strong>Started</strong><span>First day: laptop, accounts, mentor intro</span></div></li>
+      <li><span class="dot DONE"></span><div><strong>Done</strong><span>HR signs off · the IT access service is notified</span></div></li>
+    </ol>
+  </section>
+
+  <section class="login-panel">
+    <form id="login" class="login-card" novalidate>
+      <h2>Sign in</h2>
+      <p class="muted">Managers and HR sign in. Your role comes from the server, not from this form.</p>
+      <label class="field">
+        <span>Username</span>
+        <input name="username" autocomplete="username" required>
+      </label>
+      <label class="field">
+        <span>Password</span>
+        <input name="password" type="password" autocomplete="current-password" required>
+      </label>
+      <div id="auth-error" class="alert err" role="alert" hidden></div>
+      <button class="btn primary block" type="submit">Sign in</button>
+
+      <div class="devusers">
+        <p class="eyebrow">Demo accounts · dev profile · click to fill</p>
+        <button type="button" class="devuser" data-user="aliya" data-pass="manager-dev">
+          <span class="avatar sm a1">A</span>
+          <span class="dv-text"><strong>Aliya</strong><small>aliya / manager-dev</small></span>
+          <span class="chip role">Manager</span>
+        </button>
+        <button type="button" class="devuser" data-user="nurlan" data-pass="hr-dev">
+          <span class="avatar sm a3">N</span>
+          <span class="dv-text"><strong>Nurlan</strong><small>nurlan / hr-dev</small></span>
+          <span class="chip role hr">HR</span>
+        </button>
+      </div>
+    </form>
+  </section>
+</div>
+
+<!-- ============ Application ============ -->
+<div id="app" class="app" hidden>
+  <aside class="sidebar">
     <div class="brand">
-      <img src="/favicon.svg" alt="" width="32" height="32">
-      <div>
-        <h1>Onboarding</h1>
-        <p class="sub">New-hire tracker · PLANNED → STARTED → DONE</p>
-      </div>
+      <img src="/favicon.svg" alt="" width="30" height="30">
+      <div><strong>Onboarding</strong><small>new-hire tracker</small></div>
     </div>
-    <div id="who" class="who" hidden>
-      <div class="avatar" id="who-initial" aria-hidden="true"></div>
-      <div class="who-text">
-        <strong id="who-name"></strong>
-        <span id="who-role" class="chip role"></span>
-      </div>
-      <button id="logout" class="btn ghost" type="button">Log out</button>
+    <nav class="nav" aria-label="Main">
+      <a href="#dashboard" data-view="dashboard"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/></svg>Dashboard</a>
+      <a href="#onboardings" data-view="onboardings"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Onboardings<span id="nav-count" class="count">0</span></a>
+      <a href="#new" data-view="new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New onboarding</a>
+      <a href="#people" data-view="people"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.8a3.5 3.5 0 010 6.4M18 14.8c1.8.8 3 2.6 3.5 5.2"/></svg>People &amp; roles</a>
+      <a href="#activity" data-view="activity"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Activity</a>
+    </nav>
+    <div class="side-foot">
+      <a href="/swagger-ui.html" target="_blank" rel="noopener">API docs</a>
+      <a href="/actuator/health" target="_blank" rel="noopener">Health</a>
     </div>
+  </aside>
+
+  <div class="shell">
+    <header class="topbar">
+      <div class="page-head">
+        <p class="eyebrow" id="crumb">Workspace</p>
+        <h2 id="page-title">Dashboard</h2>
+      </div>
+      <form id="open" class="search" novalidate>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        <input name="id" placeholder="Open an onboarding by id (UUID)" autocomplete="off" aria-label="Onboarding id">
+      </form>
+      <div class="who">
+        <span class="timer" id="timer" title="Access token lifetime (kept in memory only)"></span>
+        <span class="avatar" id="who-initial" aria-hidden="true"></span>
+        <div class="who-text"><strong id="who-name"></strong><small id="who-role"></small></div>
+        <button id="logout" class="btn ghost small" type="button">Sign out</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <!-- Dashboard -->
+      <section class="view" id="view-dashboard">
+        <div class="hello">
+          <div>
+            <h3 id="hello-title">Good day</h3>
+            <p class="muted" id="hello-text"></p>
+          </div>
+          <a href="#new" class="btn primary">+ New onboarding</a>
+        </div>
+        <div class="stats">
+          <div class="stat"><span>Tracked</span><strong id="st-total">0</strong><small>on this device</small></div>
+          <div class="stat PLANNED"><span>Planned</span><strong id="st-PLANNED">0</strong><small>waiting for day one</small></div>
+          <div class="stat STARTED"><span>In progress</span><strong id="st-STARTED">0</strong><small>waiting for HR sign-off</small></div>
+          <div class="stat DONE"><span>Done</span><strong id="st-DONE">0</strong><small>signed off by HR</small></div>
+        </div>
+        <div class="grid2">
+          <div class="card">
+            <div class="card-head"><h3>Starting soon</h3><a href="#onboardings" class="link">See all</a></div>
+            <ul id="dash-soon" class="mini-list"></ul>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Your next steps</h3><span class="muted small" id="dash-todo-role"></span></div>
+            <ul id="dash-todo" class="mini-list"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- List -->
+      <section class="view" id="view-onboardings" hidden>
+        <div class="toolbar">
+          <div class="tabs" role="tablist" id="filters">
+            <button type="button" role="tab" data-filter="ALL" class="on">All</button>
+            <button type="button" role="tab" data-filter="PLANNED">Planned</button>
+            <button type="button" role="tab" data-filter="STARTED">In progress</button>
+            <button type="button" role="tab" data-filter="DONE">Done</button>
+          </div>
+          <a href="#new" class="btn primary small">+ New onboarding</a>
+        </div>
+        <div class="card flush">
+          <table class="table">
+            <thead><tr><th>New hire</th><th>Department</th><th>First day</th><th>Mentor</th><th>Status</th><th>Key</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <div id="empty" class="empty">
+            <p><strong>No onboardings here yet.</strong></p>
+            <p class="muted">The API has no list endpoint on purpose. Create one, or open one by its id from the search box.</p>
+            <a href="#new" class="btn primary small">Create one</a>
+          </div>
+        </div>
+        <p class="muted small">This device remembers only the ids it created or opened — not the data and never the token.
+          After sign-in each row is read again from the server.</p>
+      </section>
+
+      <!-- New -->
+      <section class="view" id="view-new" hidden>
+        <form id="create" class="card form" novalidate>
+          <div class="form-section">
+            <div class="fs-head"><span class="num">1</span><div><h3>New hire</h3><p class="muted">Who is joining and when.</p></div></div>
+            <div class="fields">
+              <label class="field"><span>Full name</span><input name="newHire" maxlength="120" placeholder="Alex Kim"></label>
+              <label class="field"><span>Position</span><input name="position" maxlength="120" placeholder="Backend developer"></label>
+              <label class="field"><span>Department</span>
+                <input name="department" maxlength="120" list="departments" placeholder="Engineering">
+                <datalist id="departments"><option>Engineering</option><option>Sales</option><option>Finance</option><option>Marketing</option><option>Operations</option><option>Support</option></datalist>
+              </label>
+              <label class="field"><span>First day</span><input name="startDate" type="date"></label>
+            </div>
+          </div>
+          <div class="form-section">
+            <div class="fs-head"><span class="num">2</span><div><h3>Team around the new hire</h3><p class="muted">They don't sign in — they are named so everyone knows who to ask.</p></div></div>
+            <div class="fields">
+              <label class="field"><span>Mentor <small>first weeks, buddy</small></span><input name="mentor" maxlength="120" placeholder="Dana Lee"></label>
+              <label class="field"><span>IT contact <small>laptop, accounts, access</small></span><input name="itContact" maxlength="120" placeholder="Timur · IT service desk"></label>
+            </div>
+          </div>
+          <div class="form-section">
+            <div class="fs-head"><span class="num">3</span><div><h3>Record</h3><p class="muted">The business key is unique: a second one with the same key is 409.</p></div></div>
+            <div class="fields">
+              <label class="field"><span>Business key</span><input name="businessKey"></label>
+              <label class="field wide"><span>Title</span><input name="title" maxlength="120" placeholder="Filled from name and position"></label>
+            </div>
+          </div>
+          <div id="create-error" class="alert err" role="alert" hidden></div>
+          <div class="form-foot">
+            <span class="muted small">Starts as <span class="chip status PLANNED">Planned</span></span>
+            <div class="btns"><a href="#onboardings" class="btn ghost">Cancel</a><button class="btn primary" type="submit">Create onboarding</button></div>
+          </div>
+        </form>
+      </section>
+
+      <!-- People -->
+      <section class="view" id="view-people" hidden>
+        <div class="people-grid">
+          <article class="person-card">
+            <span class="avatar lg a1">M</span>
+            <h3>Manager <span class="chip role">signs in</span></h3>
+            <p>Creates the onboarding, names the mentor and the IT contact, moves it to <em>Started</em> on the first day.</p>
+            <ul class="can"><li class="y">Create and read</li><li class="y">Start</li><li class="n">Complete — 403</li></ul>
+          </article>
+          <article class="person-card">
+            <span class="avatar lg a3">H</span>
+            <h3>HR <span class="chip role hr">signs in</span></h3>
+            <p>Checks documents, contract and access, then gives the final sign-off. Only HR can complete.</p>
+            <ul class="can"><li class="y">Create and read</li><li class="y">Start</li><li class="y">Complete 🔒</li></ul>
+          </article>
+          <article class="person-card">
+            <span class="avatar lg a2">N</span>
+            <h3>New hire</h3>
+            <p>The person the record is about: name, position, department and first day.</p>
+            <ul class="can"><li class="o">No sign-in</li></ul>
+          </article>
+          <article class="person-card">
+            <span class="avatar lg a4">B</span>
+            <h3>Mentor</h3>
+            <p>Meets the new hire on day one and owns the first weeks: intro meeting, tour of the work and the team.</p>
+            <ul class="can"><li class="o">No sign-in · named on the record</li></ul>
+          </article>
+          <article class="person-card">
+            <span class="avatar lg a5">IT</span>
+            <h3>IT</h3>
+            <p>Prepares the laptop and accounts before day one. When HR completes, the server calls the IT access service.</p>
+            <ul class="can"><li class="o">No sign-in · notified by the server</li></ul>
+          </article>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Who may do what</h3><span class="muted small">enforced by the server, not by this page</span></div>
+          <table class="table matrix">
+            <thead><tr><th>Action</th><th>Manager</th><th>HR</th><th>No token</th></tr></thead>
+            <tbody>
+              <tr><td>Create · read</td><td class="yes">✓</td><td class="yes">✓</td><td class="no">401</td></tr>
+              <tr><td>Start (Planned → Started)</td><td class="yes">✓</td><td class="yes">✓</td><td class="no">401</td></tr>
+              <tr><td><strong>Complete (Started → Done)</strong> 🔒</td><td class="no">403</td><td class="yes">✓</td><td class="no">401</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Activity -->
+      <section class="view" id="view-activity" hidden>
+        <div class="card">
+          <div class="card-head"><h3>Requests from this tab</h3><button id="clear-log" class="btn ghost small" type="button">Clear</button></div>
+          <p class="muted small">Each request carries its own X-Correlation-Id. The same id is in the server log and in every error body.</p>
+          <ol id="log" class="log" aria-live="polite"></ol>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- ============ Detail drawer ============ -->
+<div id="drawer-back" class="drawer-back" hidden></div>
+<aside id="drawer" class="drawer" aria-labelledby="d-name" hidden>
+  <header class="d-head">
+    <span class="avatar lg" id="d-avatar"></span>
+    <div class="d-title">
+      <h3 id="d-name"></h3>
+      <p class="muted" id="d-sub"></p>
+    </div>
+    <button class="icon-btn" id="d-close" type="button" aria-label="Close">✕</button>
   </header>
-
-  <main class="layout">
-    <!-- Left column: who you are and what you may do -->
-    <aside class="side">
-      <section class="card" id="signin-card" aria-labelledby="signin-h">
-        <h2 id="signin-h">Sign in</h2>
-        <p class="hint">Your role comes from the server, not from this form.</p>
-        <form id="login" novalidate>
-          <label class="field">
-            <span>Username</span>
-            <input name="username" autocomplete="username" required>
-          </label>
-          <label class="field">
-            <span>Password</span>
-            <input name="password" type="password" autocomplete="current-password" required>
-          </label>
-          <button class="btn primary block" type="submit">Log in</button>
-        </form>
-        <div id="auth-error" class="alert err" role="alert" hidden></div>
-
-        <div class="devusers">
-          <p class="tag">Dev only · <code>dev</code> profile · click to fill</p>
-          <button type="button" class="devuser" data-user="aliya" data-pass="manager-dev">
-            <span><code>aliya</code> / <code>manager-dev</code></span><span class="chip role">MANAGER</span>
-          </button>
-          <button type="button" class="devuser" data-user="nurlan" data-pass="hr-dev">
-            <span><code>nurlan</code> / <code>hr-dev</code></span><span class="chip role hr">HR</span>
-          </button>
-        </div>
-      </section>
-
-      <section class="card" id="session-card" aria-labelledby="session-h" hidden>
-        <h2 id="session-h">Session</h2>
-        <dl class="facts">
-          <dt>User</dt><dd id="s-name"></dd>
-          <dt>Role</dt><dd id="s-role"></dd>
-          <dt>Token</dt><dd><span id="s-expires"></span><br><span class="hint">in memory only · never shown</span></dd>
-        </dl>
-        <p class="hint">Switching users = log out and log in again.</p>
-      </section>
-
-      <section class="card" aria-labelledby="roles-h">
-        <h2 id="roles-h">Two roles</h2>
-        <table class="rules">
-          <thead><tr><th>Action</th><th>MANAGER</th><th>HR</th><th>No token</th></tr></thead>
-          <tbody>
-            <tr><td>Create / read</td><td class="yes">✓</td><td class="yes">✓</td><td class="no">401</td></tr>
-            <tr><td>Start</td><td class="yes">✓</td><td class="yes">✓</td><td class="no">401</td></tr>
-            <tr><td><strong>Complete</strong> 🔒</td><td class="no">403</td><td class="yes">✓</td><td class="no">401</td></tr>
-          </tbody>
-        </table>
-        <p class="hint">Complete is HR's sign-off: accounts, equipment and documents are ready.</p>
-      </section>
-    </aside>
-
-    <!-- Right column: the work -->
-    <div class="main">
-      <div id="banner" class="banner" role="status" aria-live="polite" hidden></div>
-
-      <section class="card" aria-labelledby="new-h">
-        <div class="card-head">
-          <h2 id="new-h">New onboarding</h2>
-          <span class="hint">POST /api/v1/onboardings</span>
-        </div>
-        <form id="create" class="row" novalidate>
-          <label class="field key">
-            <span>Business key</span>
-            <input name="businessKey" required>
-          </label>
-          <label class="field grow">
-            <span>Title</span>
-            <input name="title" value="New hire Alex" maxlength="200">
-          </label>
-          <button class="btn primary" type="submit">Create</button>
-        </form>
-        <form id="open" class="row" novalidate>
-          <label class="field grow">
-            <span>Open an existing one by id (UUID)</span>
-            <input name="id" placeholder="e.g. 3f2b8c1e-6d1a-4c55-9a1e-0c8a3f1b2d77" autocomplete="off">
-          </label>
-          <button class="btn" type="submit">Open</button>
-        </form>
-      </section>
-
-      <section aria-labelledby="board-h">
-        <div class="section-head">
-          <h2 id="board-h">Onboardings</h2>
-          <span class="hint">opened in this tab</span>
-        </div>
-        <div id="board" class="board"></div>
-        <p id="empty" class="empty">Nothing here yet. Create an onboarding or open one by id.</p>
-      </section>
-
-      <section class="card" aria-labelledby="log-h">
-        <div class="card-head">
-          <h2 id="log-h">Activity</h2>
-          <button id="clear-log" class="btn ghost small" type="button">Clear</button>
-        </div>
-        <ol id="log" class="log" aria-live="polite"></ol>
-      </section>
+  <div class="d-body">
+    <div class="d-status">
+      <span class="chip status" id="d-status"></span>
+      <span class="muted small" id="d-key"></span>
     </div>
-  </main>
+    <ol class="stepper" id="d-steps">
+      <li data-step="PLANNED"><span></span>Planned</li>
+      <li data-step="STARTED"><span></span>Started</li>
+      <li data-step="DONE"><span></span>Done</li>
+    </ol>
 
-  <footer class="foot">
-    Same process as the API · <a href="/swagger-ui.html">API docs</a> · <a href="/actuator/health">health</a>
-  </footer>
+    <div class="d-actions" id="d-actions"></div>
+    <div id="d-note" class="alert" hidden></div>
 
-  <template id="card-tpl">
-    <article class="ob">
-      <header class="ob-head">
-        <div>
-          <span class="ob-key"></span>
-          <h3 class="ob-title"></h3>
-        </div>
-        <span class="chip status"></span>
-      </header>
-      <ol class="steps">
-        <li data-step="PLANNED">Planned</li>
-        <li data-step="STARTED">Started</li>
-        <li data-step="DONE">Done</li>
-      </ol>
-      <div class="ob-id">
-        <code class="id"></code>
-        <button type="button" class="btn ghost small copy">Copy id</button>
-      </div>
-      <div class="ob-actions">
-        <button type="button" class="btn small" data-act="read">Refresh</button>
-        <button type="button" class="btn small" data-act="start">Start</button>
-        <button type="button" class="btn small lock" data-act="complete">🔒 Complete · HR only</button>
-      </div>
-      <p class="ob-note" hidden></p>
-    </article>
-  </template>
+    <h4>Team</h4>
+    <ul class="team" id="d-team"></ul>
 
-  <script src="/app.js"></script>
+    <h4>Checklist <small class="muted">follows the status</small></h4>
+    <div id="d-checklist"></div>
+
+    <h4>Record</h4>
+    <dl class="facts" id="d-facts"></dl>
+  </div>
+</aside>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<script src="/app.js"></script>
 </body>
 </html>

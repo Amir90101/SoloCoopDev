@@ -95,4 +95,28 @@ class ActuatorTest {
     assertTrue(spec.contains("\"401\""));
     assertFalse(spec.contains("OnboardingEntity"), "the JPA entity is not a schema");
   }
+
+  /** Error bodies come from the advice, the header from the filter: the id is sent once, not twice. */
+  @Test
+  void errorResponseHasOneCorrelationHeader() {
+    org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
+    headers.set("X-Correlation-Id", "ob-once");
+    ResponseEntity<String> res = http.exchange("/actuator/env", org.springframework.http.HttpMethod.GET,
+        new org.springframework.http.HttpEntity<>(headers), String.class);
+    assertEquals(HttpStatus.NOT_FOUND, res.getStatusCode());
+    assertEquals(java.util.List.of("ob-once"), res.getHeaders().get("X-Correlation-Id"));
+  }
+
+  /** A Russian browser still gets English validation messages (fixed locale). */
+  @Test
+  void validationMessageIsEnglishForAnyBrowserLanguage() {
+    org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
+    headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
+    headers.set("Accept-Language", "ru-RU,ru;q=0.9");
+    ResponseEntity<String> res = http.exchange("/api/v1/auth/login", org.springframework.http.HttpMethod.POST,
+        new org.springframework.http.HttpEntity<>("{\"username\":\"\",\"password\":\"x\"}", headers), String.class);
+    assertEquals(HttpStatus.BAD_REQUEST, res.getStatusCode());
+    assertTrue(res.getBody().contains("must not be blank"), res.getBody());
+    assertEquals(1, res.getHeaders().get("X-Correlation-Id").size());
+  }
 }

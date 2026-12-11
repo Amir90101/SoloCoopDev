@@ -10,6 +10,7 @@ import com.css.onboarding.domain.DuplicateOnboarding;
 import com.css.onboarding.domain.Onboarding;
 import com.css.onboarding.domain.OnboardingId;
 import com.css.onboarding.domain.OnboardingNotFound;
+import com.css.onboarding.domain.OnboardingPeople;
 import com.css.onboarding.domain.OnboardingStatus;
 import com.css.onboarding.domain.Rule;
 import com.css.onboarding.persistence.OnboardingEntity;
@@ -48,11 +49,18 @@ public class OnboardingService {
     return to;
   }
 
-  /** One transaction per call. Returns the domain view, never the entity. */
+  /** Register without people (the Lab 3 call, still used by tests). */
   @Transactional
   public Onboarding register(OnboardingId id, String businessKey, String title) {
+    return register(id, businessKey, title, OnboardingPeople.none());
+  }
+
+  /** One transaction per call. Returns the domain view, never the entity. */
+  @Transactional
+  public Onboarding register(OnboardingId id, String businessKey, String title, OnboardingPeople people) {
     requireKey(businessKey);
-    OnboardingEntity row = toEntity(id.value(), businessKey, new OnboardingStatus.Planned(), title);
+    OnboardingEntity row = toEntity(id.value(), businessKey, new OnboardingStatus.Planned(), title,
+        people == null ? OnboardingPeople.none() : people);
     try {
       onboardings.insert(row);
       onboardings.flush();

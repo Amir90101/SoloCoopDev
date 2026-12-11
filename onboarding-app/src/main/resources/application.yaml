@@ -1,5 +1,9 @@
 # Shared by every profile. No password here: see application-dev.yaml / application-prod.yaml.
 spring:
+  # One language for messages, whatever Accept-Language the browser sends ("must not be blank", not "не должно быть пустым").
+  web:
+    locale: en
+    locale-resolver: fixed
   application:
     name: onboarding
   profiles:
