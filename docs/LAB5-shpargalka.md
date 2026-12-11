@@ -314,7 +314,7 @@ curl -i -H "Authorization: Bearer $TOKEN" localhost:8080/api/me
 
 ```bash
 docker compose up -d          # Postgres на 5432 (сначала останови локальный Postgres 17!)
-mvn spring-boot:run           # профиль dev по умолчанию
+./mvnw -pl onboarding-app -am spring-boot:run   # профиль dev по умолчанию
 open http://localhost:8080/   # страница
 ```
 - Порт **5432** занят локальным PostgreSQL 17 → либо остановить его, либо поменять порт в `docker-compose.yml` и в `application-dev.yaml`.

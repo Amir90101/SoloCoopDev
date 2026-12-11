@@ -1,0 +1,40 @@
+# Render Blueprint: one Docker web service + one PostgreSQL database.
+# Git holds the variable NAMES only. Values live in the Render dashboard.
+# autoDeploy is off: the only deploy is the CD job in .github/workflows/ci.yml (deploy hook).
+services:
+  - type: web
+    name: onboarding-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    autoDeploy: false
+    healthCheckPath: /actuator/health
+    envVars:
+      # prod reads every setting from the environment and wins over dev (it is listed last).
+      # dev only adds the two classroom users (aliya / nurlan) so a reviewer can log in.
+      - key: SPRING_PROFILES_ACTIVE
+        value: dev,prod
+      # jdbc:postgresql://<internal host>:5432/<database>  (no password in the URL)
+      - key: CSS_DB_URL
+        sync: false
+      - key: CSS_DB_USER
+        fromDatabase:
+          name: onboarding-db
+          property: user
+      - key: CSS_DB_PASSWORD
+        fromDatabase:
+          name: onboarding-db
+          property: password
+      # Render generates a random value; it never appears in git.
+      - key: CSS_JWT_SECRET
+        generateValue: true
+      - key: APP_DOWNSTREAM_BASEURL
+        sync: false
+
+databases:
+  - name: onboarding-db
+    plan: free
+    region: frankfurt
+    databaseName: onboarding
+    user: onboarding

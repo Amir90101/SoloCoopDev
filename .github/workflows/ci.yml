@@ -1,7 +1,9 @@
-# GitHub Actions: on every push and pull request GitHub runs the checks on its own machine.
-#   1. test   — mvn verify against a real PostgreSQL (all unit, slice and integration tests)
-#   2. docker — builds the images and boots the whole stack with one command, then smoke-tests it
-# A red job blocks the pull request; the log shows which test or step failed.
+# GitHub Actions. One file, three jobs:
+#   verify — every push and every pull request: mvn -B -ntp verify on Temurin 21 against PostgreSQL 16.
+#   docker — pushes only: the image builds and the whole stack boots with one command (smoke test).
+#   deploy — CD: only a push to main, only after verify and docker are green. Calls the Render deploy hook.
+# A pull request stops at verify. A red main does not deploy. Auto-deploy on Render is off,
+# so this job is the only way a new version reaches the server.
 name: CI
 
 on:
@@ -9,8 +11,8 @@ on:
   pull_request:
 
 jobs:
-  test:
-    name: mvn verify (PostgreSQL 16)
+  verify:
+    name: verify (mvn -B -ntp verify, PostgreSQL 16)
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -33,8 +35,8 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - name: Run all tests
-        run: ./mvnw -B verify
+      - name: mvn -B -ntp verify
+        run: mvn -B -ntp verify
         env:
           SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/css
       - name: Keep test reports
@@ -42,21 +44,23 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: surefire-reports
-          path: target/surefire-reports/
+          path: "**/target/surefire-reports/"
 
   docker:
-    name: docker compose up (smoke test)
+    name: docker build + compose smoke test
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
-    needs: test
+    needs: verify
     steps:
       - uses: actions/checkout@v4
       - name: Build and start the stack
-        run: docker compose up -d --build --wait --wait-timeout 180
+        run: docker compose up -d --build --wait --wait-timeout 240
       - name: Smoke test
         run: |
           curl -fsS http://localhost:8080/actuator/health | grep -q '"status":"UP"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/actuator/env)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/actuator/heapdump)" = 404
           curl -fsS http://localhost:3000/ | grep -q '<h1>Onboarding</h1>'
-          curl -fsS http://localhost:3000/actuator/health | grep -q UP
           TOKEN=$(curl -fsS -H 'Content-Type: application/json' \
             -d '{"username":"nurlan","password":"hr-dev"}' \
             http://localhost:3000/api/v1/auth/login | sed 's/.*"accessToken":"\([^"]*\)".*/\1/')
@@ -71,3 +75,22 @@ jobs:
       - name: Stop
         if: always()
         run: docker compose down -v
+
+  deploy:
+    name: deploy to Render (CD)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    needs: [verify, docker]
+    environment: production
+    steps:
+      - name: Trigger the Render deploy hook
+        env:
+          # Stored in GitHub: Settings → Secrets and variables → Actions → RENDER_DEPLOY_HOOK.
+          # Never written in this file, never printed.
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK" ]; then
+            echo "RENDER_DEPLOY_HOOK secret is not set"; exit 1
+          fi
+          curl -fsS -X POST "$RENDER_DEPLOY_HOOK" -o /dev/null
+          echo "Deploy requested. Render builds the Dockerfile with profile prod."

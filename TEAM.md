@@ -4,7 +4,7 @@ Two people, two roles. Each commits under their own name.
 
 ## Role A — domain and tests
 
-Owns `domain/`, `src/test/.../domain/`, README sections Product / Core item / Status table / Forbidden.
+Owns `onboarding-domain/`, README sections Product / Core item / Status table / Forbidden.
 
 - Lab 1: `OnboardingId`, `OnboardingStatus`, `OnboardingPolicy` (first as a plain `switch`), `OnboardingPolicyTest`, `OnboardingIdTest`, README.
 - Lab 2: extract `Rule`, `TransitionRule`, `NotStartedCannotFinish`, `ChainRule`. No Spring imports.
@@ -12,7 +12,7 @@ Owns `domain/`, `src/test/.../domain/`, README sections Product / Core item / St
 
 ## Role B — Spring, SQL, JDBC
 
-Owns `config/`, `client/`, `persistence/`, `db/migration/`, `pom.xml`, `docker-compose.yml`, `OnboardingPersistenceTest`.
+Owns `config/`, `client/`, `persistence/`, `db/migration/`, the poms, `docker-compose.yml`, `OnboardingPersistenceTest`.
 
 - Lab 2: parent POM, `Application`, `RuleConfig` (`@Bean Rule`), `OnboardingService`, package diagram, PR.
 - Lab 3 week 5: table by hand, rollback proved in psql, `DuplicateOnboarding` handling, two count tests.
@@ -37,16 +37,20 @@ Owns `config/`, `client/`, `persistence/`, `db/migration/`, `pom.xml`, `docker-c
 - `CompletionNotifier.completed(String businessKey)` is the outbound port.
 - `DuplicateOnboarding` is unchecked and lives in `domain`.
 
-## Branches and PRs (replace CSS-XX with your Jira IDs)
+## Final
 
-| Lab | Author | Branch | PR title |
-| --- | --- | --- | --- |
-| 1 | A | `lab1-domain` | `CSS-XX statuses and policy` |
-| 2 | B | `lab2-spring` | `CSS-XX join Spring Boot` |
-| 3 | B | `lab3-sql-jdbc` | `CSS-XX schema and JDBC` |
-| 3 | B | `lab3-jpa-flyway` | `CSS-XX JPA and Flyway` |
-| 4 | A + B | `lab4-rest-config` | `CSS-XX REST contract and config` |
-| 5 | A + B | `lab5-security` | `CSS-XX Spring Security and auth page` |
-| 6 | A + B | `lab6-docker-ci` | `CSS-XX Docker Compose, pgAdmin, frontend, CI` |
+- Role B — `onboarding-app` module split, `CorrelationFilter`, `HttpCompletionNotifier` (RestClient), Dockerfile, CI/CD, `render.yaml`.
+- Role A — `onboarding-domain` module, `DownstreamUnavailable` / `DownstreamRejected`, `HttpCompletionNotifierTest`, the frontend board, README Downstream / Architecture, `CHANGELOG.md`.
+
+## Branches and PRs (Jira project ONB, see `docs/jira/`)
+
+| Lab | Branch | PR title |
+| --- | --- | --- |
+| 1–2 | `main` (first commit) | `ONB-7 ONB-8 ONB-9 ONB-10 statuses, policy, Spring Boot, JDBC` |
+| 3 | `lab3-jpa-flyway` | `ONB-12 ONB-13 ONB-14 JPA and Flyway` |
+| 4 | `lab4-rest-config` | `ONB-16 ONB-17 ONB-18 REST contract and config` |
+| 5 | `lab5-security` | `ONB-19 ONB-20 ONB-21 Spring Security and auth page` |
+| 6 | `lab6-docker-ci` | `ONB-22 ONB-23 ONB-26 Docker Compose, pgAdmin, CI` |
+| Final | `ONB-31-final-delivery` | `ONB-27 ONB-28 ONB-29 ONB-30 ONB-31 modules, correlation id, RestClient, frontend, CD` |
 
 Each PR is reviewed by the other person. Role A also owns the week 4 tests inside the Lab 3 PR (separate commits).

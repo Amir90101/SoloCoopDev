@@ -1,0 +1,54 @@
+# Shared by every profile. No password here: see application-dev.yaml / application-prod.yaml.
+spring:
+  application:
+    name: onboarding
+  profiles:
+    default: dev
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    show-sql: true
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+    out-of-order: false
+
+# The host (Render) sets PORT. On the laptop it is 8080.
+server:
+  port: ${PORT:8080}
+  # Boot's own error page must not leak internals.
+  error:
+    include-stacktrace: never
+    include-message: never
+    include-binding-errors: never
+    include-exception: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+  info:
+    env:
+      enabled: true
+
+# Every line carries the request's correlation id (set by CorrelationFilter, kept in the MDC).
+logging:
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %5p correlationId=%X{correlationId:-} [%15.15t] %-40.40logger{39} : %m%n"
+
+app:
+  jwt:
+    # The secret is per profile: application-dev.yaml / CSS_JWT_SECRET in prod.
+    issuer: onboarding
+    lifetime: 15m
+
+info:
+  app:
+    name: Onboarding
+    description: Statuses of a new hire's onboarding (PLANNED, STARTED, DONE)

@@ -1,11 +1,18 @@
+# The image needs the poms and src only.
 target/
+**/target/
+.env
+.env.*
 .git/
 .github/
 .idea/
 .claude/
+.mvn/
+mvnw
+mvnw.cmd
 *.iml
 .DS_Store
-.env
 docs/
 postman/
 pgadmin/
+jira/

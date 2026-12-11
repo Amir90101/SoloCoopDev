@@ -54,7 +54,7 @@ Docker Desktop должен быть запущен: `open -a Docker`.
 | `./mvnw -q verify` | то же, но тихо (только ошибки) |
 | `./mvnw test -Dtest=SecurityRulesTest` | один тестовый класс |
 | `./mvnw test -Dtest=SecurityRulesTest#managerOnCompleteIs403AndServiceNotCalled` | один тест |
-| `./mvnw spring-boot:run` | запустить приложение без Docker (профиль dev, база на 5433) |
+| `./mvnw -pl onboarding-app -am spring-boot:run` | запустить приложение без Docker (профиль dev, база на 5433) |
 | `./mvnw package -DskipTests` | собрать jar в `target/` без тестов |
 | `./mvnw clean` | удалить `target/` |
 
