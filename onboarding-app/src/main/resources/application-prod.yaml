@@ -3,7 +3,8 @@ spring:
   jpa:
     show-sql: false
   datasource:
-    url: ${CSS_DB_URL}
+    # CSS_DB_URL wins when set. On Render it is built from the database's own host/port/name (render.yaml).
+    url: ${CSS_DB_URL:jdbc:postgresql://${CSS_DB_HOST}:${CSS_DB_PORT}/${CSS_DB_NAME}}
     username: ${CSS_DB_USER}
     password: ${CSS_DB_PASSWORD}
 

@@ -15,9 +15,19 @@ services:
       # dev only adds the two classroom users (aliya / nurlan) so a reviewer can log in.
       - key: SPRING_PROFILES_ACTIVE
         value: dev,prod
-      # jdbc:postgresql://<internal host>:5432/<database>  (no password in the URL)
-      - key: CSS_DB_URL
-        sync: false
+      # The app builds jdbc:postgresql://HOST:PORT/NAME from these (no password in the URL).
+      - key: CSS_DB_HOST
+        fromDatabase:
+          name: onboarding-db
+          property: host
+      - key: CSS_DB_PORT
+        fromDatabase:
+          name: onboarding-db
+          property: port
+      - key: CSS_DB_NAME
+        fromDatabase:
+          name: onboarding-db
+          property: database
       - key: CSS_DB_USER
         fromDatabase:
           name: onboarding-db
@@ -29,8 +39,10 @@ services:
       # Render generates a random value; it never appears in git.
       - key: CSS_JWT_SECRET
         generateValue: true
+      # There is no real IT access service in the course. A closed local port fails fast:
+      # HR still gets 200 DONE and the log has one WARN with the correlationId (the designed path).
       - key: APP_DOWNSTREAM_BASEURL
-        sync: false
+        value: http://127.0.0.1:9
 
 databases:
   - name: onboarding-db
